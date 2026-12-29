@@ -1341,6 +1341,8 @@ a.banda-rep[href="#/analisis"],a.banda-rep[href="#/historial-motores"]{margin:0 
 .vt-carp-cont{padding:2px 0 10px}
 .vt-carp-cont[hidden]{display:none}
 .vt-carp-cont .vt-grid{padding:0 10px}
+a.rca-card{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:inherit}.acr-h{margin-top:26px}.acr-h small{font:500 16px/1 var(--body);color:var(--gris);margin-left:6px}
+.acr-mas summary{display:inline-block;cursor:pointer;font-weight:600;color:var(--rojo);padding:12px 0}.acr-mas .rca-grid{margin-top:4px}
 </style>
 
 <div class="app">
@@ -1954,7 +1956,7 @@ function vistaLinea(id){
   /* costo y renglones de cada equipo, de una sola pasada */
   const ce = {}; CATEGORIAS.forEach(c => todas(l.id, c.id).filter(enRango).forEach(r => { const x = ce[r[0]] = ce[r[0]] || { n:0, t:0 }; x.n++; x.t += totalDe(r); }));
   const eqs = l.equipos.map(e => ({ e, n:(ce[e.cod] || {}).n || 0, t:(ce[e.cod] || {}).t || 0, ab:vAbiertos(vRecs(l.id, e.cod)) })).sort((a, b) => sinEq(a.e.cod) - sinEq(b.e.cod) || b.t - a.t || b.n - a.n);
-  const mx = Math.max(1, ...eqs.filter(x => !sinEq(x.e.cod)).map(x => x.t)), rcas = rcaDe(l.id), fl = `<svg viewBox="0 0 24 24" aria-hidden="true">${MIC.flecha}</svg>`;
+  const mx = Math.max(1, ...eqs.filter(x => !sinEq(x.e.cod)).map(x => x.t)), fl = `<svg viewBox="0 0 24 24" aria-hidden="true">${MIC.flecha}</svg>`;
   app.innerHTML = `
     <div class="page-head"><h2>${esc(tituloL(l))}</h2>
       <p class="sub">${esc(idCorto(l) && l.id !== l.nombre ? `${l.nombre}, ${minus(l.tipo)}` : l.tipo)}</p></div>
@@ -1973,9 +1975,27 @@ function vistaLinea(id){
     </div>
     <section class="an-p"><h3>Equipos</h3><p class="an-s">De mayor a menor costo</p><div class="an-tw"><table class="an-t eqt" style="min-width:620px"><thead><tr><th style="width:34%">Equipo</th><th style="width:24%"></th><th class="der">Costo</th><th class="der">Renglones</th><th class="der">Pendientes</th></tr></thead><tbody>${
       eqs.map(x => `<tr data-ir="#/linea/${encodeURIComponent(l.id)}/${encodeURIComponent(x.e.cod)}"><td><a href="#/linea/${encodeURIComponent(l.id)}/${encodeURIComponent(x.e.cod)}">${esc(x.e.nombre)}</a>${codVisible(x.e.cod) ? `<small>${esc(x.e.cod)}</small>` : ""}</td><td><div class="an-b">${x.t > 0 && !sinEq(x.e.cod) ? `<i class="c-cor" style="width:${(x.t / mx * 100).toFixed(2)}%"></i>` : ""}</div></td><td class="der"><b>${usd0(x.t)}</b></td><td class="der">${fNum(x.n)}</td><td class="der">${x.ab ? `<span class="ab">${fNum(x.ab)}</span>` : "0"}</td></tr>`).join("")}</tbody></table></div></section>
-    ${rcas.length ? `<h3 class="bl-h">Análisis de causa raíz</h3><div class="rca-grid">${rcas.map(rcaTarjeta).join("")}</div>` : ""}`;
+    ${acrHTML([l.id])}`;
   if(G.ms.length) curvas(document.getElementById("grLi"), G.ms, k => G.m[k] || { cor:0, pre:0 }, "grLi", k => irMes("todo", "linea", l.id, k));
   app.querySelectorAll("[data-rca]").forEach(b => b.addEventListener("click", () => location.hash = `#/rca/${encodeURIComponent(b.dataset.rca)}`));
+}
+/* ---------- análisis de causa raíz de un país, una planta o una línea: los del archivo y los del dashboard de ACR ---------- */
+function acrDe(ids, pais, planta){
+  const S = new Set(ids), fijos = RCA.filter(r => S.has(r.linea)).map(r => ({ t:r.titulo, f:r.fecha, q:r.autor, e:r.equipo, c:r.causa, lid:r.linea, h:"#/rca/" + encodeURIComponent(r.id) }));
+  const vivos = (VIVO.recs.RCA || []).filter(r => {
+    if(r.lid) return S.has(r.lid);
+    const h = r.h || {}, ps = plantasDe(h.pais, h.unidad);   /* sin línea identificada: al menos en su país y su planta */
+    return planta ? !!h.unidad && ps[0] === planta : !!pais && (PLANTAS.find(p => p.id === ps[0]) || {}).pais === pais;
+  }).map(r => ({ t:r.titulo, f:vFecha(r.fecha) || "", q:r.quien || String(r.sub || "").split(",")[0], e:((r.campos || []).find(c => c[0] === "Equipo") || [])[1], c:((r.campos || []).find(c => c[0] === "Causa raíz") || [])[1], lid:r.lid, h:r.link, x:1 }));
+  return fijos.concat(vivos).filter(a => !hayFiltro() || enPeriodo(vFecha(a.f))).sort((a, b) => String(b.f || "").localeCompare(String(a.f || "")));
+}
+function acrHTML(ids, pais, planta){
+  const xs = acrDe(ids, pais, planta), cara = a => { const l = a.lid && getLinea(a.lid), c = String(a.c || ""); return `<a class="rca-card" href="${esc(a.h)}"${a.x ? ' target="_blank" rel="noopener"' : ""}>
+    <span class="rc-top"><span class="rc-fecha">${esc(fdateRca(a.f))}</span><span class="rc-pers" title="${esc(a.q || "")}">${esc(iniciales(a.q))}</span></span>
+    <span class="rc-tit">${esc(a.t)}</span><span class="rc-eq">${esc(a.e || (l ? tituloL(l) : ""))}</span>
+    <span class="rc-causa">${esc(c.slice(0, 96))}${c.length > 96 ? "…" : ""}</span></a>`; };
+  if(!xs.length) return "";
+  return `<h3 class="bl-h acr-h">Análisis de causa raíz <small>${fNum(xs.length)}</small></h3><div class="rca-grid">${xs.slice(0, 12).map(cara).join("")}</div>${xs.length > 12 ? `<details class="acr-mas"><summary>Ver los otros ${fNum(xs.length - 12)}</summary><div class="rca-grid">${xs.slice(12).map(cara).join("")}</div></details>` : ""}`;
 }
 const minus = t => t.charAt(0).toLowerCase() + t.slice(1);
 /* renglón completo tocable en las tablas que llevan a otra página */
@@ -3096,9 +3116,9 @@ const ALIAS_LINEA = {
   GT1_ESC_PAL_TUBOACE_YODER_:["YODER","SLITTER YODER"], TUBO_SERVICIOS:["FILTROS DONALDSON","DONALDSON"],
   GT1_ESC_PAL_TECHACE_SF_T10:["SEN FUNG","SENFUNG","SF 24002","SF 24004"], GT1_ESC_PAL_TECHACE_T_101_:["T 101","T 1000"],
   GT1_ESC_PAL_TECHACE_T_100_:["T 100"], GT1_ESC_PAL_TECHACE_CURVOT:["CURVOTEK"], GT1_ESC_PAL_TECHACE_SCHECT:["SCHECHTL"],
-  GT1_ESC_PAL_TECHACE_SLTR_J:["SLITTER JC","SLITTER"], GT1_ESC_PAL_MAYACER_WFSR45:["WAFFIOS R45","R45"],
+  GT1_ESC_PAL_TECHACE_SLTR_J:["SLITTER JC","SLITTER"], GT1_ESC_PAL_MAYACER_WAFS_1:["WAFIOS 1"], GT1_ESC_PAL_MAYACER_WAFS_2:["WAFIOS 2"], GT1_ESC_PAL_MAYACER_WFSR45:["WAFFIOS R45","R45"],
   GT1_ESC_PAL_MAYACER_GSD_:["GSD","CORTADORA GSD"], GT1_ESC_PAL_MAYACER_CHENGI:["CHENG I","CHENGI"],
-  CR633:["633","FIVES 633"], CR1274:["1274","FIVES 1274"], CRM4:["MOLINO 4","M4"], CRGUIDA:["GUIDA"],
+  CR633:["633","FIVES 633"], CR1274:["1274","FIVES 1274"], CRM4:["MOLINO 4","M4","SEN FUNG M4","SENFUNG M4"], CRGUIDA:["GUIDA"],
   CRACAN:["ACANALADORA"], CRUNG:["UNGERER"], CRSFT:["SF T101","SEN FUNG"], CRPROIN:["PROIN"]
 };
 const VN = s => String(s == null ? "" : s).normalize("NFKD").replace(/[̀-ͯ]/g, "").toUpperCase()
@@ -3114,6 +3134,13 @@ function vivoIndices(){
     (ALIAS_LINEA[l.id] || []).forEach(a => al.add(VN(a)));
     return { l, al: [...al].filter(a => a.length >= 2 && !/^(EQUIPOS|SERVICIOS GENERALES|GT 1 ESC PAL)$/.test(a)) };
   });
+}
+/* ACR guardados sin planta: el formulario deja "Guatemala". Si nombran una línea que solo existe en Costa Rica, son de allá. Los de Neider también: él lleva los ACR de Costa Rica */
+const SOLO_CR = /\b(FIVES|GUIDA|UNGERER|PROIN|OROTINA|COSTA RICA)\b/;
+function acrLugar(r, aj){
+  const unidad = (aj && aj.unidad) || r.unidad || "", txt = VN([r.linea, r.equipo, r.titulo, r.problema].filter(Boolean).join(" "));
+  const cr = !unidad && !(aj && aj.pais) && (SOLO_CR.test(txt) || r.persona === "neider"), eq = r.linea || r.equipo || (cr ? (SOLO_CR.exec(txt) || [])[0] : "");
+  return { pais: cr ? "Costa Rica" : (aj && aj.pais) || r.pais || "Guatemala", unidad, lineaTxt:eq, eqTxt:r.equipo, extraTxt:r.titulo };
 }
 function plantasDe(pais, unidad){
   const p = /COSTA|^CR\b/.test(VN(pais)) || /\bCR\b/.test(VN(unidad)) ? "CR" : "GT";
@@ -3353,7 +3380,8 @@ const LECTORES = {
     return { recs:todos.filter(r => r.tipo !== "oculto" && r.tipo !== "ajuste" && !fijos.has(r.id)).map(r => {
       const aj = todos.find(x => x.tipo === "ajuste" && x.ajusta === r.id);
       return { src:"RCA", id:"RCA:" + r.id,
-        h:{ pais:(aj && aj.pais) || r.pais || "Guatemala", unidad:(aj && aj.unidad) || r.unidad, lineaTxt:r.linea || r.equipo, eqTxt:r.equipo, extraTxt:r.titulo },
+        quien:r.autor || r.elaboro || r.persona || "",
+        h:acrLugar(r, aj),
         fecha:vFecha(r.fecha), titulo:r.titulo || "Análisis sin título",
         sub:[r.autor || r.persona, r.mesNom || r.mes].filter(Boolean).join(", "),
         estado:"ACR", nivel:"neutro",
@@ -3956,7 +3984,8 @@ function vistaPlantas(pais){
         <div class="ico dib"><svg viewBox="0 0 80 70" aria-hidden="true">${ICONOS[pl.icono]}</svg></div>
         <b>${esc(pl.nombre)}</b><span>${esc(pl.desc)}</span>
         <span class="mmeta">${vacia ? "<em>Sin datos cargados</em>" : `<em>${vPl(lp.length, "línea", "líneas")}</em><em>${fNum(t.reg)} renglones</em>`}${v.length ? `<em class="${a ? "ab" : "vi"}">${a ? vPl(a, "abierto", "abiertos") : vPl(v.length, "en vivo", "en vivo")}</em>` : ""}</span>
-        <i>Ver sus líneas</i></a>`; }).join("")}</div>`;
+        <i>Ver sus líneas</i></a>`; }).join("")}</div>
+    ${acrHTML(ids, pa.id)}`;
 }
 
 /* ---------- planta: líneas ---------- */
@@ -3991,7 +4020,8 @@ function vistaInicio(pid){
         <div class="cuerpo"><div class="id">${esc(tituloL(l))}</div><div class="tipo">${esc([idCorto(l) && l.nombre.replace(/\s/g, "") !== l.id ? l.nombre + "," : "", idCorto(l) && l.nombre.replace(/\s/g, "") !== l.id ? minus(l.tipo) : l.tipo].filter(Boolean).join(" "))}</div>
           <dl><div><dt>Costo</dt><dd>${usd0(T.costo)}</dd></div><div><dt>Pendientes</dt><dd${a ? ' class="ab"' : ""}>${fNum(a)}</dd></div></dl></div></button>`; }).join("")}</div>` : ""}
     ${otras.length ? `<section class="an-p" style="margin-top:${prin.length ? 0 : 20}px"><h3>${prin.length ? "Otras máquinas y áreas" : "Líneas y áreas"}</h3><p class="an-s">De mayor a menor costo</p><div class="an-tw"><table class="an-t" style="min-width:560px"><thead><tr><th style="width:44%">Nombre</th><th class="der">Costo</th><th class="der">Órdenes</th><th class="der">Equipos</th><th class="der">Pendientes</th></tr></thead><tbody>${
-      otras.map(({ l, T }) => { const a = vAbiertos(VIVO.porLinea[l.id] || []), h = `#/linea/${encodeURIComponent(l.id)}`; return `<tr data-ir="${h}"><td><a href="${h}">${esc(tituloL(l))}</a><small>${esc(l.tipo)}</small></td><td class="der"><b>${usd0(T.costo)}</b></td><td class="der">${fNum(T.ordenes.size)}</td><td class="der">${fNum(l.equipos.length)}</td><td class="der">${a ? `<span class="ab">${fNum(a)}</span>` : "0"}</td></tr>`; }).join("")}</tbody></table></div></section>` : ""}`;
+      otras.map(({ l, T }) => { const a = vAbiertos(VIVO.porLinea[l.id] || []), h = `#/linea/${encodeURIComponent(l.id)}`; return `<tr data-ir="${h}"><td><a href="${h}">${esc(tituloL(l))}</a><small>${esc(l.tipo)}</small></td><td class="der"><b>${usd0(T.costo)}</b></td><td class="der">${fNum(T.ordenes.size)}</td><td class="der">${fNum(l.equipos.length)}</td><td class="der">${a ? `<span class="ab">${fNum(a)}</span>` : "0"}</td></tr>`; }).join("")}</tbody></table></div></section>` : ""}
+    ${acrHTML(ids, null, pl.id)}`;
   if(G.ms.length) curvas(document.getElementById("grPl"), G.ms, k => G.m[k] || { cor:0, pre:0 }, "grPl", k => irMes("todo", "planta", pl.id, k));
   app.querySelectorAll(".line-card").forEach(b => b.addEventListener("click", () => location.hash = `#/linea/${encodeURIComponent(b.dataset.id)}`));
 }
