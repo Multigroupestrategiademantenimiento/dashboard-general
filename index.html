@@ -4114,7 +4114,7 @@ function ventanitaHTML(o){
       <div class="vt-tit"><b>${esc(o.e.nombre)}</b><small>${codVisible(o.e.cod) ? "Equipo " + esc(o.e.cod) + ", " : ""}${esc(tituloL(o.l))}</small></div>
       <button class="vt-x" type="button" aria-label="Cerrar">×</button></div>
     <div class="vt-cuerpo">
-      <div class="vt-costo"><span>Costo de material SAP</span><b>${fPeso(o.costo)}</b><em>${o.reg ? vPl(o.reg, "renglón", "renglones") : "Sin material registrado"}${hayFiltro() ? " en el periodo" : ""}</em></div>
+      <div class="vt-costo"><span>Costo asociado</span><b>${fPeso(o.costo)}</b><em>${o.reg ? vPl(o.reg, "renglón", "renglones") : "Sin material registrado"}${hayFiltro() ? " en el periodo" : ""}</em></div>
       <p class="vt-preg">¿Qué quieres ver?</p>
       <p class="vt-gr">Información conectada</p>
       <div class="vt-grid" role="menu">${con}${repu}</div>
