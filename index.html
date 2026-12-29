@@ -3984,8 +3984,7 @@ function vistaPlantas(pais){
         <div class="ico dib"><svg viewBox="0 0 80 70" aria-hidden="true">${ICONOS[pl.icono]}</svg></div>
         <b>${esc(pl.nombre)}</b><span>${esc(pl.desc)}</span>
         <span class="mmeta">${vacia ? "<em>Sin datos cargados</em>" : `<em>${vPl(lp.length, "línea", "líneas")}</em><em>${fNum(t.reg)} renglones</em>`}${v.length ? `<em class="${a ? "ab" : "vi"}">${a ? vPl(a, "abierto", "abiertos") : vPl(v.length, "en vivo", "en vivo")}</em>` : ""}</span>
-        <i>Ver sus líneas</i></a>`; }).join("")}</div>
-    ${acrHTML(ids, pa.id)}`;
+        <i>Ver sus líneas</i></a>`; }).join("")}</div>`;
 }
 
 /* ---------- planta: líneas ---------- */
