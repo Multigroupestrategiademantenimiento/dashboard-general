@@ -1355,7 +1355,7 @@ a.rca-card{display:flex;flex-direction:column;gap:6px;text-decoration:none;color
 .vt-real b{font:700 20px/1 var(--display);font-variant-numeric:tabular-nums}
 .or-f{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px}.or-f select,.or-f input{min-height:42px;padding:0 12px;border:1px solid var(--borde);border-radius:12px;background:#fff;color:var(--marino);font:500 15px var(--body)}.or-f input{flex:1 1 220px;min-width:0}
 .dos-c .gr-cab > div:first-child{flex:1 1 100%}
-@media (max-width:640px){.dg4 th:nth-child(2),.dg4 td:nth-child(2){display:none}.dos-c .dg:has(th:nth-child(4)) td:first-child{white-space:normal}.dos-c .dg:has(th:nth-child(4)) th,.dos-c .dg:has(th:nth-child(4)) td{padding-right:12px;padding-left:12px}.dos-c .dg td.der,.dos-c .dg th.der{padding-left:2px}}
+@media (max-width:640px){.dos-c .dg:has(th:nth-child(4)) td:first-child{white-space:normal}.dos-c .dg:has(th:nth-child(4)) th,.dos-c .dg:has(th:nth-child(4)) td{padding-right:12px;padding-left:12px}.dos-c .dg td.der,.dos-c .dg th.der{padding-left:2px}}
 @media (max-width:1360px){.dos-c:has(.dg th:nth-child(4)){grid-template-columns:minmax(0,1fr)}}
 .dg td small{display:block;font-size:13px;color:var(--gris);font-weight:400;white-space:normal;margin-top:2px}
 .dg-com{border-top:1px solid var(--borde)}.dg-com caption{caption-side:top;text-align:left;padding:14px 14px 4px;font:600 13px/1.4 var(--body);color:var(--gris)}
@@ -1365,6 +1365,11 @@ a.rca-card{display:flex;flex-direction:column;gap:6px;text-decoration:none;color
 #orr > .an-t > tbody > tr:not(.or-d) > td:first-child small{white-space:nowrap}#orr > .an-t > thead th:first-child{width:112px}
 .or-d > td{background:var(--hueso);padding:8px 16px 14px}
 @media (max-width:640px){.dg-com:not(#x) td:nth-child(2){display:none}}
+.dos-c:has(.dg4){grid-template-columns:minmax(0,1fr) 540px}.dg4 th{vertical-align:bottom}.dg4 tfoot td small{color:#C6C9D1}.dos-c .dg4 td{padding-top:8px;padding-bottom:8px}
+.lp dl.tres{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}.lp dl.tres > div:nth-child(2n){text-align:right}
+.vt-real small{display:block;margin-top:6px;font:400 14px/1.2 var(--body);color:var(--gris)}.vt-real b{text-align:right}.vt-real b small{font-variant-numeric:tabular-nums}
+@media (max-width:1360px){.dos-c:has(.dg4){grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.dos-c .dg4.dg4 th,.dos-c .dg4.dg4 td{display:table-cell;padding-left:6px;padding-right:6px;font-size:13px;white-space:nowrap}.dos-c .dg4.dg4 th,.dos-c .dg4.dg4 td:first-child{white-space:normal}.dos-c .dg4.dg4 th:first-child,.dos-c .dg4.dg4 td:first-child{padding-left:12px}.dos-c .dg4.dg4 th:last-child,.dos-c .dg4.dg4 td:last-child{padding-right:12px}.dg4 td a svg{display:none}}
 </style>
 
 <div class="app">
@@ -1541,8 +1546,10 @@ function comprasDe(ids){
   [].concat(ids).forEach(id => { Object.values(REVAMPING[id] || {}).forEach(a => a.forEach(r => mete("REV", r))); Object.values(NOCOLOCADOS[id] || {}).forEach(a => a.forEach(r => mete("NOCOL", r))); Object.values(PEDIDOS[id] || {}).forEach(a => a.forEach(r => mete("PED", r))); });
   return o;
 }
-const PIE_REAL = "Real de SAP, materiales y servicios", PIE_MAT = "Parte de ese costo, a precio actual";
-const NOTA_REAL = "Mantenimiento es lo que SAP cargó a las órdenes que iniciaron en el periodo, desde el 01/01/2025. Materiales es la parte de material de esas mismas órdenes, a precio actual: no se suman.";
+const PIE_REAL = "Real de SAP, todo incluido", PIE_MAT = "A precio actual", PIE_SER = "Costo total menos materiales";
+const servDe = (ids, cat, cod) => realDe(ids, cat, cod) - matOrd(ids, cat, cod);
+const cifServ = v => cifraHTML({ ico:"linea", r:"Servicios y otros", n:usd0(v), pct:null, pie:PIE_SER });
+const NOTA_REAL = "Costo total es lo que SAP cargó a las órdenes que iniciaron en el periodo, desde el 01/01/2025. Servicios y otros es lo que queda al quitar los materiales; sale negativo si SAP cargó el material a menos de su precio actual.";
 const esServicio = r => String(r[2]).startsWith("9");
 const cantDe  = r => r[5] == null ? 0 : r[5];
 const unitDe  = r => r[6] == null ? 0 : r[6];
@@ -1765,13 +1772,13 @@ const flDg = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"
 function tablaDesglose(ids, titulo, compacto, cod){
   const E = encodeURIComponent, una = !Array.isArray(ids), amb = una ? "linea/" + E(ids) : "planta/" + E((getLinea(ids[0]) || {}).planta || ""), fin = cod == null ? "" : "/" + E(cod);
   const fila = (c, n, pie) => { const os = ordsDe(ids, c, cod), v = os.reduce((a, r) => a + r[5], 0), m = matOrd(ids, c, cod);
-    return `<tr${os.length ? " data-det" : ""}><td>${os.length ? `<a href="#/ordenes/${c || "todo"}/${amb}${fin}">${n}${flDg}</a>` : n}</td><td class="der mono">${os.length ? fNum(os.length) : "—"}</td><td class="der mono">${m ? usd0(m) : "—"}</td><td class="der mono cr">${os.length ? usd0(v) : "—"}</td></tr>`; };
+    return `<tr${os.length ? " data-det" : ""}><td>${os.length ? `<a href="#/ordenes/${c || "todo"}/${amb}${fin}">${n}${flDg}</a><small>${vPl(os.length, "orden", "órdenes")}</small>` : n}</td><td class="der mono">${os.length ? usd0(m) : "—"}</td><td class="der mono">${os.length ? usd0(v - m) : "—"}</td><td class="der mono cr">${os.length ? usd0(v) : "—"}</td></tr>`; };
   const k = cod == null ? comprasDe(ids) : null, fc = (id, n, x, nota) => x.n ? `<tr class="${id === "REV" ? "rev" : id === "NOCOL" ? "noc" : ""}"${id === "PED" ? "" : " data-det"}><td>${id === "PED" ? n : `<a href="#/detalle/${id}/${amb}">${n}${flDg}</a>`}${nota ? `<small>${nota}</small>` : ""}</td><td class="der mono">${vPl(x.n, "renglón", "renglones")}</td><td class="der mono">${usd0(x.t)}</td></tr>` : "";
   const com = k ? fc("REV", "Revamping", k.REV, k.REV.ya ? usd0(k.REV.ya) + " ya están en las órdenes de arriba" : "") + fc("NOCOL", "No colocados", k.NOCOL, "") + fc("PED", "Pedidos en trámite", k.PED, "") : "";
   return `<div class="desglose">
     <div class="dg-head">${esc(titulo)}</div>
     <table class="dg dg4">
-      <thead><tr><th>Tipo</th><th class="der">Órdenes</th><th class="der">Materiales</th><th class="der">Mantenimiento</th></tr></thead>
+      <thead><tr><th>Tipo</th><th class="der">Materiales</th><th class="der">Servicios y otros</th><th class="der">Costo total</th></tr></thead>
       <tbody>${CATEGORIAS.filter(c => AN_CATS.includes(c.id)).map(c => fila(c.id, esc(compacto ? c.breve : c.nombre))).join("")}</tbody>
       <tfoot>${fila("", "Total")}</tfoot></table>
     ${com ? `<table class="dg dg-com"><caption>Compras, no se suman al total</caption><tbody>${com}</tbody></table>` : ""}
@@ -2005,9 +2012,9 @@ function vistaLinea(id){
     ${hayFiltro() ? `<p class="aviso-rango">Periodo filtrado${FILTRO.d1 ? " desde " + fFecha(FILTRO.d1) : ""}${FILTRO.d2 ? " hasta " + fFecha(FILTRO.d2) : ""}. Cuentan las órdenes que iniciaron en esas fechas.</p>` : ""}
     ${flujo.length ? `<section class="stage"><div class="stage-cab"><b>Toca una máquina para ver su información</b></div><div class="stage-sv">${ilustracion(l)}</div></section>` : ""}
     <div class="mcifras">
-      ${cifraHTML({ cls:"prim", ico:"caja", r:"Costo de mantenimiento", n:usd0(realDe(l.id)), pct:null, pie:PIE_REAL })}
+      ${cifraHTML({ cls:"prim", ico:"caja", r:"Costo total", n:usd0(realDe(l.id)), pct:null, pie:PIE_REAL })}
       ${cifraHTML({ ico:"caja", r:"Costo de materiales", n:usd0(matOrd(l.id)), pct:null, pie:PIE_MAT })}
-      ${cifraHTML({ ico:"linea", r:"Órdenes", n:fNum(ordsDe(l.id).length), pct:null, pie:"Con costo en SAP" })}
+      ${cifServ(servDe(l.id))}
       ${cifraHTML({ ico:"alerta", r:"Pendientes abiertos", n:fNum(ab), pct:null, pie:"de " + vPl(vv.length, "registro", "registros") })}
           </div>
     <div class="dos-c">${panelCurvas("grLi", G, "Gasto por mes")}${tablaDesglose(l.id, "Costo por tipo", true)}</div>
@@ -2015,8 +2022,8 @@ function vistaLinea(id){
       <a href="#/vivo/${encodeURIComponent(l.id)}/_"><b>Registros de los dashboards</b><small>${vv.length ? vPl(vv.length, "registro", "registros") + (ab ? ", " + vPl(ab, "abierto", "abiertos") : "") : "Sin registros todavía"}</small>${fl}</a>
       ${nRepu(l.id) ? `<a href="#/repuestos/${encodeURIComponent(l.id)}"><b>Repuestos homologados</b><small>${vPl(nRepu(l.id), "repuesto", "repuestos")} de esta línea</small>${fl}</a>` : ""}
     </div>
-    <section class="an-p"><h3>Equipos</h3><p class="an-s">De mayor a menor costo de mantenimiento</p><div class="an-tw"><table class="an-t eqt" style="min-width:700px"><thead><tr><th style="width:32%">Equipo</th><th style="width:18%"></th><th class="der">Mantenimiento</th><th class="der">Materiales</th><th class="der">Órdenes</th><th class="der">Pendientes</th></tr></thead><tbody>${
-      eqs.map(x => `<tr data-ir="#/linea/${encodeURIComponent(l.id)}/${encodeURIComponent(x.e.cod)}"><td><a href="#/linea/${encodeURIComponent(l.id)}/${encodeURIComponent(x.e.cod)}">${esc(x.e.nombre)}</a>${codVisible(x.e.cod) ? `<small>${esc(x.e.cod)}</small>` : ""}</td><td><div class="an-b">${x.rl > 0 && !sinEq(x.e.cod) ? `<i class="c-cor" style="width:${(x.rl / mx * 100).toFixed(2)}%"></i>` : ""}</div></td><td class="der"><b>${usd0(x.rl)}</b></td><td class="der">${usd0(x.t)}</td><td class="der">${fNum(x.n)}</td><td class="der">${x.ab ? `<span class="ab">${fNum(x.ab)}</span>` : "0"}</td></tr>`).join("")}</tbody></table></div></section>
+    <section class="an-p"><h3>Equipos</h3><p class="an-s">De mayor a menor costo total</p><div class="an-tw"><table class="an-t eqt" style="min-width:800px"><thead><tr><th style="width:28%">Equipo</th><th style="width:14%"></th><th class="der">Materiales</th><th class="der">Servicios y otros</th><th class="der">Costo total</th><th class="der">Órdenes</th><th class="der">Pendientes</th></tr></thead><tbody>${
+      eqs.map(x => `<tr data-ir="#/linea/${encodeURIComponent(l.id)}/${encodeURIComponent(x.e.cod)}"><td><a href="#/linea/${encodeURIComponent(l.id)}/${encodeURIComponent(x.e.cod)}">${esc(x.e.nombre)}</a>${codVisible(x.e.cod) ? `<small>${esc(x.e.cod)}</small>` : ""}</td><td><div class="an-b">${x.rl > 0 && !sinEq(x.e.cod) ? `<i class="c-cor" style="width:${(x.rl / mx * 100).toFixed(2)}%"></i>` : ""}</div></td><td class="der">${usd0(x.t)}</td><td class="der">${usd0(x.rl - x.t)}</td><td class="der"><b>${usd0(x.rl)}</b></td><td class="der">${fNum(x.n)}</td><td class="der">${x.ab ? `<span class="ab">${fNum(x.ab)}</span>` : "0"}</td></tr>`).join("")}</tbody></table></div></section>
     ${acrHTML([l.id])}`;
   if(G.ms.length) curvas(document.getElementById("grLi"), G.ms, k => G.m[k] || { cor:0, pre:0 }, "grLi", k => irMes("todo", "linea", l.id, k));
   app.querySelectorAll("[data-rca]").forEach(b => b.addEventListener("click", () => location.hash = `#/rca/${encodeURIComponent(b.dataset.rca)}`));
@@ -2225,10 +2232,10 @@ function anCostos(C){
   const ls = [...m.values()].filter(x => x[AN.orden] > 0).sort((a, b) => b[AN.orden] - a[AN.orden]), ver = ls.slice(0, AN.nCos);
   const mx = Math.max(1, ...ver.map(x => Math.max(0, x.cor) + Math.max(0, x.pre))), w = v => (Math.max(0, v) / mx * 100).toFixed(2) + "%";
   C.innerHTML = `<section class="an-p"><h3>Equipos que más cuestan</h3><p class="an-s">Costo real de las órdenes de SAP, con materiales y servicios${hayFiltro() ? ", en el periodo elegido" : ", desde el 01/01/2025"}${sin > 0 ? `. ${usd0(sin)} están en órdenes sin equipo y no salen aquí` : ""}.</p>
-    ${ls.length ? anLey + `<div class="an-tw"><table class="an-t" style="min-width:860px"><thead><tr><th style="width:25%">Equipo</th><th style="width:20%">Correctivo y preventivo</th><th class="der">Correctivo</th><th class="der">Preventivo</th><th class="der">Inversión</th><th class="der">Mantenimiento</th><th class="der">Materiales</th></tr></thead><tbody>${
+    ${ls.length ? anLey + `<div class="an-tw"><table class="an-t" style="min-width:960px"><thead><tr><th style="width:25%">Equipo</th><th style="width:20%">Correctivo y preventivo</th><th class="der">Correctivo</th><th class="der">Preventivo</th><th class="der">Inversión</th><th class="der">Costo total</th><th class="der">Materiales</th><th class="der">Servicios y otros</th></tr></thead><tbody>${
       ver.map(x => { const e = eqDe(x.l, x.cod); return `<tr><td><a href="#/linea/${encodeURIComponent(x.l.id)}/${encodeURIComponent(x.cod)}">${esc(e ? e.nombre : NOMB[x.cod] || x.cod)}</a><small>${esc(nomLinea(x.l))}</small></td>
         <td><div class="an-b" title="Correctivo ${usd0(x.cor)}, preventivo ${usd0(x.pre)}">${x.cor > 0 ? `<i class="c-cor" style="width:${w(x.cor)}"></i>` : ""}${x.pre > 0 ? `<i class="c-pre" style="width:${w(x.pre)}"></i>` : ""}</div></td>
-        <td class="der">${usd0(x.cor)}</td><td class="der">${usd0(x.pre)}</td><td class="der">${usd0(x.inv)}</td><td class="der"><b>${usd0(x.tot)}</b></td><td class="der">${usd0(x.mt)}</td></tr>`; }).join("")}</tbody></table></div>${anMas("nCos", AN.nCos, ls.length, 10)}` : `<p class="an-vac">No hay costos con este filtro.</p>`}</section>`;
+        <td class="der">${usd0(x.cor)}</td><td class="der">${usd0(x.pre)}</td><td class="der">${usd0(x.inv)}</td><td class="der"><b>${usd0(x.tot)}</b></td><td class="der">${usd0(x.mt)}</td><td class="der">${usd0(x.tot - x.mt)}</td></tr>`; }).join("")}</tbody></table></div>${anMas("nCos", AN.nCos, ls.length, 10)}` : `<p class="an-vac">No hay costos con este filtro.</p>`}</section>`;
 }
 /* =========================================================================
    GRÁFICAS: curvas suaves (correctivo arriba, preventivo abajo) y barras redondeadas
@@ -2310,7 +2317,7 @@ function mesesDe(ids, modo){
   o.ms = serieMeses(m, 24); o.ms.forEach(k => { if(m[k]){ o.cor += m[k].cor; o.pre += m[k].pre; } }); return o;
 }
 function panelCurvas(id, G, titulo){
-  const sel = id === "grAn" ? "" : `<div class="gr-ver" role="group" aria-label="Qué costo ver">${[["real", "Mantenimiento"], ["mat", "Materiales"]].map(o => `<button type="button" data-ver="${o[0]}" aria-pressed="${VER_COSTO === o[0]}">${o[1]}</button>`).join("")}</div>`;
+  const sel = id === "grAn" ? "" : `<div class="gr-ver" role="group" aria-label="Qué costo ver">${[["real", "Costo total"], ["mat", "Materiales"]].map(o => `<button type="button" data-ver="${o[0]}" aria-pressed="${VER_COSTO === o[0]}">${o[1]}</button>`).join("")}</div>`;
   if(!G.ms.length) return `<section class="gr"><h3>${titulo}</h3>${sel}<p class="gr-pie">No hay gasto de correctivo ni preventivo con fecha${hayFiltro() ? " en este periodo" : ""}.</p></section>`;
   return `<section class="gr"><div class="gr-cab"><div><h3>${titulo}</h3><p>${mesNom(G.ms[0])}${G.ms.length > 1 ? " a " + mesNom(G.ms[G.ms.length - 1]) : ""}, ${G.real ? "costo real de las órdenes" : "materiales de las órdenes"} en dólares</p>${sel}</div>
       <div class="gr-n"><span><i style="background:#E8354D"></i>Correctivo</span><b>${usd0(G.cor)}</b></div><div class="gr-n"><span><i style="background:#5B94DE"></i>Preventivo</span><b>${usd0(G.pre)}</b></div></div>
@@ -2366,16 +2373,16 @@ function vistaOrdenes(tipo, amb, id, cod){
       <select id="oro" aria-label="Ordenar">${op("costo", "Mayor costo", OR.ord)}${op("fecha", "Más reciente", OR.ord)}</select>
       <input id="orq" type="search" placeholder="Buscar orden, equipo o trabajo" aria-label="Buscar" value="${esc(OR.q)}"><button class="cg-csv" type="button" id="orx">Descargar para Excel</button></div>
       <div class="an-tw" id="orr"></div><div class="cg-mas" id="ormas"></div>
-      <p class="an-s" style="margin-top:14px">El costo real incluye lo que SAP cargó a la orden: materiales, servicios y trabajo. La fecha es la de inicio de la orden. Toca el número de una orden para ver sus materiales. Los materiales se calculan con el precio actual: si SAP cargó la pieza a otro valor, por ejemplo una recuperada, pueden salir mayores que el costo real.</p></section>`;
+      <p class="an-s" style="margin-top:14px">El costo total es lo que SAP cargó a la orden. Servicios y otros es lo que queda al quitar los materiales. La fecha es la de inicio de la orden. Toca el número de una orden para ver sus materiales. Los materiales se calculan con el precio actual: si SAP cargó la pieza a otro valor, por ejemplo una recuperada, pueden salir mayores que el costo total, y servicios y otros queda negativo.</p></section>`;
   const $ = i => document.getElementById(i); let vis = [];
   const pinta = () => {
     const q = OR.q.trim().toLowerCase();
     vis = base.filter(x => (!OR.tipo || x.r[2] === OR.tipo) && (!OR.mes || x.m === OR.mes) && (!q || (x.r[1] + " " + x.r[3] + " " + x.e + " " + tituloL(x.l)).toLowerCase().includes(q)))
       .sort((a, b) => OR.ord === "fecha" ? b.r[4] - a.r[4] : b.r[5] - a.r[5]);
     const t = vis.reduce((a, x) => a + x.r[5], 0), tm = vis.reduce((a, x) => a + x.mt, 0);
-    $("orc").innerHTML = cifraHTML({ cls:"prim", ico:"caja", r:"Costo de mantenimiento", n:usd0(t), pct:null, pie:"Real de SAP, en dólares" }) + cifraHTML({ ico:"caja", r:"Materiales de esas órdenes", n:usd0(tm), pct:null, pie:"Ya incluidos en el costo" })
-      + cifraHTML({ ico:"linea", r:"Órdenes", n:fNum(vis.length), pct:null, pie:"Con costo en SAP" }) + cifraHTML({ ico:"planta", r:"Promedio por orden", n:usd0(vis.length ? t / vis.length : 0), pct:null, pie:"Costo entre órdenes" });
-    $("orr").innerHTML = vis.length ? `<table class="an-t" style="min-width:720px"><thead><tr><th>Orden</th><th style="width:34%">Trabajo</th><th>Equipo</th><th>Tipo</th><th class="der">Materiales</th><th class="der">Costo real</th></tr></thead><tbody>${vis.slice(0, OR.n).map(x => `<tr><td><button class="or-b" type="button" data-ord="${esc(x.r[1])}" aria-expanded="false" title="Ver los materiales">${esc(x.r[1])}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><small>${fFecha(x.r[4])}</small></td><td>${esc(x.r[3] || "Sin descripción")}</td><td>${esc(x.e)}<small>${esc(tituloL(x.l))}</small></td><td>${esc(getCat(x.r[2]).breve)}</td><td class="der">${x.mt ? usd0(x.mt) : "—"}</td><td class="der"><b>${usd0(x.r[5])}</b></td></tr>`).join("")}</tbody></table>` : `<p class="an-vac">No hay órdenes con este filtro.</p>`;
+    $("orc").innerHTML = cifraHTML({ cls:"prim", ico:"caja", r:"Costo total", n:usd0(t), pct:null, pie:"Real de SAP, en dólares" }) + cifraHTML({ ico:"caja", r:"Costo de materiales", n:usd0(tm), pct:null, pie:PIE_MAT }) + cifServ(t - tm)
+      + cifraHTML({ ico:"linea", r:"Órdenes", n:fNum(vis.length), pct:null, pie:`Promedio ${usd0(vis.length ? t / vis.length : 0)} por orden` });
+    $("orr").innerHTML = vis.length ? `<table class="an-t" style="min-width:820px"><thead><tr><th>Orden</th><th style="width:28%">Trabajo</th><th>Equipo</th><th>Tipo</th><th class="der">Materiales</th><th class="der">Servicios y otros</th><th class="der">Costo total</th></tr></thead><tbody>${vis.slice(0, OR.n).map(x => `<tr><td><button class="or-b" type="button" data-ord="${esc(x.r[1])}" aria-expanded="false" title="Ver los materiales">${esc(x.r[1])}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><small>${fFecha(x.r[4])}</small></td><td>${esc(x.r[3] || "Sin descripción")}</td><td>${esc(x.e)}<small>${esc(tituloL(x.l))}</small></td><td>${esc(getCat(x.r[2]).breve)}</td><td class="der">${usd0(x.mt)}</td><td class="der">${usd0(x.r[5] - x.mt)}</td><td class="der"><b>${usd0(x.r[5])}</b></td></tr>`).join("")}</tbody></table>` : `<p class="an-vac">No hay órdenes con este filtro.</p>`;
     $("ormas").innerHTML = vis.length > OR.n ? `<button type="button">Ver más, faltan ${fNum(vis.length - OR.n)}</button>` : "";
   };
   [["ort", "tipo"], ["orm", "mes"], ["oro", "ord"]].forEach(([i, k]) => $(i).addEventListener("change", ev => { OR[k] = ev.target.value; OR.n = 60; pinta(); }));
@@ -2383,11 +2390,11 @@ function vistaOrdenes(tipo, amb, id, cod){
   $("orr").addEventListener("click", ev => { const b = ev.target.closest("[data-ord]"); if(!b) return; const tr = b.closest("tr"), ab = b.getAttribute("aria-expanded") === "true"; b.setAttribute("aria-expanded", !ab);
     if(ab){ tr.nextElementSibling.remove(); return; }
     const o = b.dataset.ord, rs = LINEAS.flatMap(l => AN_CATS.flatMap(c => ((DATOS[l.id] || {})[c] || [])).concat(Object.values(REVAMPING[l.id] || {}).flat())).filter(r => String(r[1]) === o && dtTxt(r[2]) !== "Sin dato en SAP");
-    tr.insertAdjacentHTML("afterend", `<tr class="or-d"><td colspan="6">${rs.length ? `<table class="an-t"><thead><tr><th>Material</th><th class="der">Cantidad</th><th class="der">Precio actual</th><th class="der">Total</th></tr></thead><tbody>${rs.map(r => `<tr><td>${esc(dtTxt(r[3]))}<small>${esc(r[2])}</small></td><td class="der">${fNum(cantDe(r))}</td><td class="der">${esServicio(r) ? "Servicio" : fPeso(unitDe(r))}</td><td class="der">${esServicio(r) ? "En el costo real" : fPeso(totalDe(r))}</td></tr>`).join("")}</tbody></table>` : `<p class="an-vac">Esta orden no tiene materiales con código en SAP. Su costo es de servicios u otros cargos.</p>`}</td></tr>`); });
+    tr.insertAdjacentHTML("afterend", `<tr class="or-d"><td colspan="7">${rs.length ? `<table class="an-t"><thead><tr><th>Material</th><th class="der">Cantidad</th><th class="der">Precio actual</th><th class="der">Total</th></tr></thead><tbody>${rs.map(r => `<tr><td>${esc(dtTxt(r[3]))}<small>${esc(r[2])}</small></td><td class="der">${fNum(cantDe(r))}</td><td class="der">${esServicio(r) ? "Servicio" : fPeso(unitDe(r))}</td><td class="der">${esServicio(r) ? "En servicios y otros" : fPeso(totalDe(r))}</td></tr>`).join("")}</tbody></table>` : `<p class="an-vac">Esta orden no tiene materiales con código en SAP. Su costo es de servicios u otros cargos.</p>`}</td></tr>`); });
   $("ormas").addEventListener("click", ev => { if(ev.target.closest("button")){ OR.n += 60; pinta(); } });
   $("orx").addEventListener("click", () => {
     const c = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`, n2 = v => Math.round(v / TC * 100) / 100;
-    const out = [["Orden", "Fecha", "Tipo", "Trabajo", "Planta", "Línea", "Equipo", "Materiales USD", "Costo real USD"]].concat(vis.map(x => [x.r[1], fFecha(x.r[4]), getCat(x.r[2]).nombre, x.r[3], nomPlanta(x.l.planta), tituloL(x.l), x.e, n2(x.mt), n2(x.r[5])]));
+    const out = [["Orden", "Fecha", "Tipo", "Trabajo", "Planta", "Línea", "Equipo", "Materiales USD", "Servicios y otros USD", "Costo total USD"]].concat(vis.map(x => [x.r[1], fFecha(x.r[4]), getCat(x.r[2]).nombre, x.r[3], nomPlanta(x.l.planta), tituloL(x.l), x.e, n2(x.mt), n2(x.r[5] - x.mt), n2(x.r[5])]));
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + out.map(f => f.map(c).join(",")).join("\r\n")], { type:"text/csv;charset=utf-8" }));
     a.download = "ORDENES_CON_COSTO_REAL.csv"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   });
@@ -3730,16 +3737,16 @@ function vistaEquipo(lid, cod){
   const fu = FUENTES.map(F => ({ F, rs:recsFuente(l.id, e.cod, F.id) })).filter(x => x.rs.length), ley = FUENTES.some(F => VIVO.est[F.id].st === "cargando");
   app.innerHTML = `
     <div class="page-head"><h2>${esc(l.unico ? tituloL(l) : e.nombre)}</h2>
-      <p class="sub">${esc([l.unico ? l.tipo : codVisible(e.cod) ? "Equipo " + e.cod : "", l.unico ? "" : l.nombre, e.aux && codVisible(e.cod) && !l.unico ? "auxiliar" : ""].filter(Boolean).join(", "))}</p></div>
+      <p class="sub">${esc([l.unico ? l.tipo : codVisible(e.cod) ? "Equipo " + e.cod : "", l.unico ? "" : l.nombre, e.aux && codVisible(e.cod) && !l.unico ? "auxiliar" : "", ult ? "último movimiento " + fFecha(ult) : ""].filter(Boolean).join(", "))}</p></div>
     ${hayFiltro() ? `<p class="aviso-rango">Periodo filtrado${FILTRO.d1 ? " desde " + fFecha(FILTRO.d1) : ""}${FILTRO.d2 ? " hasta " + fFecha(FILTRO.d2) : ""}</p>` : ""}
     <div class="mcifras">
-      ${cifraHTML({ cls:"prim", ico:"caja", r:"Costo de mantenimiento", n:usd0(realDe(l.id, "", e.cod)), pct:null, pie:vPl(ordsDe(l.id, "", e.cod).length, "orden con costo", "órdenes con costo") })}
+      ${cifraHTML({ cls:"prim", ico:"caja", r:"Costo total", n:usd0(realDe(l.id, "", e.cod)), pct:null, pie:vPl(ordsDe(l.id, "", e.cod).length, "orden con costo", "órdenes con costo") })}
       ${cifraHTML({ ico:"caja", r:"Costo de materiales", n:usd0(matOrd(l.id, "", e.cod)), pct:null, pie:PIE_MAT })}
+      ${cifServ(servDe(l.id, "", e.cod))}
       ${cifraHTML({ ico:"alerta", r:"Pendientes abiertos", n:fNum(ab), pct:null, pie:"de " + vPl(rs.length, "registro", "registros") })}
-      ${cifraHTML({ ico:"planta", r:"Último movimiento", n:ult ? fFecha(ult) : "Sin fecha", pct:null, pie:"En las órdenes de SAP" })}
     </div>
     <div class="dos-c">
-      <section class="gb"><h3>Mantenimiento por mes</h3><p>${ms.length ? `${mesNom(ms[0])}${ms.length > 1 ? " a " + mesNom(ms[ms.length - 1]) : ""}, costo real de sus órdenes` : "Este equipo no tiene costos con fecha."}</p>${ms.length ? `<div class="gb-l" id="grEq"></div>` : ""}</section>
+      <section class="gb"><h3>Costo total por mes</h3><p>${ms.length ? `${mesNom(ms[0])}${ms.length > 1 ? " a " + mesNom(ms[ms.length - 1]) : ""}, costo real de sus órdenes` : "Este equipo no tiene costos con fecha."}</p>${ms.length ? `<div class="gb-l" id="grEq"></div>` : ""}</section>
       ${tablaDesglose(l.id, "Costo por tipo", true, e.cod)}
     </div>
     ${us || nR || nRL ? `<div class="acc">${us ? `<a href="#/analisis/repuestos/${E(l.id)}/${E(e.cod)}"><b>Repuestos usados</b><small>${vPl(us, "repuesto", "repuestos")} en ${l.unico ? "esta línea" : "este equipo"}</small>${fl}</a>` : ""}${nR || nRL ? `<a href="#/repuestos/${E(l.id)}${nR ? "/" + E(e.cod) : ""}"><b>Repuestos homologados</b><small>${vPl(nR || nRL, "repuesto", "repuestos")} ${nR ? "de este equipo" : "en el catálogo de la línea"}</small>${fl}</a>` : ""}</div>` : ""}
@@ -4017,7 +4024,7 @@ function vistaPaises(){
       chips:[`${PAISES.length} países`, `${PLANTAS.length} plantas`, `${fNum(LINEAS.length)} líneas`, `${fNum(eqTot)} equipos`] })}
     <div class="mcifras">
       ${cifraHTML({ cls:"prim", ico:"alerta", r:"Pendientes abiertos", n:fNum(ab), pct: vv.length ? ab / vv.length * 100 : 0, pie:`${vv.length ? Math.round(ab / vv.length * 100) : 0}% de ${vPl(vv.length, "registro", "registros")}` })}
-      ${cifraHTML({ ico:"caja", r:"Costo de mantenimiento", n:usd0(realDe(ids)), pct:null, pie:`${fNum(ordsDe(ids).length)} órdenes de SAP; materiales ${usd0(matOrd(ids))}` })}
+      ${cifraHTML({ ico:"caja", r:"Costo total", n:usd0(realDe(ids)), pct:null, pie:`${fNum(ordsDe(ids).length)} órdenes de SAP; materiales ${usd0(matOrd(ids))}` })}
       ${cifraHTML({ cls:"verde", ico:"planta", r:"Equipos con registros", n:fNum(eqVivo), pct: eqTot ? eqVivo / eqTot * 100 : 0, pie:`de ${fNum(eqTot)} equipos` })}
       ${cifraHTML({ cls:"tinta", ico:"enlace", r:"Dashboards al día", n:`${alDia}<small> / ${FUENTES.length}</small>`, pct: alDia / FUENTES.length * 100, pie: VIVO.cargando ? "Actualizando…" : "Lectura cada " + VIVO_MIN + " minutos" })}
     </div>
@@ -4059,9 +4066,9 @@ function vistaPlantas(pais){
       chips:[esc(pa.nombre), vPl(pls.length, "planta", "plantas"), vPl(ls.length, "línea", "líneas")] })}
     <div class="mcifras">
       ${cifraHTML({ cls:"prim", ico:"alerta", r:"Pendientes abiertos", n:fNum(ab), pct: vv.length ? ab / vv.length * 100 : 0, pie:`de ${vPl(vv.length, "registro en vivo", "registros en vivo")}` })}
-      ${cifraHTML({ ico:"caja", r:"Costo de mantenimiento", n:usd0(realDe(ids)), pct:null, pie:PIE_REAL })}
+      ${cifraHTML({ ico:"caja", r:"Costo total", n:usd0(realDe(ids)), pct:null, pie:PIE_REAL })}
       ${cifraHTML({ ico:"caja", r:"Costo de materiales", n:usd0(matOrd(ids)), pct:null, pie:PIE_MAT })}
-      ${cifraHTML({ cls:"verde", ico:"planta", r:"Plantas con datos", n:fNum(pls.filter(p => LINEAS.some(l => l.planta === p.id && totalesLinea(l.id).reg)).length), pct:null, pie:`de ${vPl(pls.length, "planta", "plantas")}` })}
+      ${cifServ(servDe(ids))}
     </div>
     ${rotu("Elige una planta")}
     <div class="mopciones">${pls.map(pl => {
@@ -4083,8 +4090,9 @@ function vistaInicio(pid){
   const lineas = LINEAS.filter(l => l.planta === pl.id);
   const back = `<a class="back" href="#/pais/${esc(pl.pais)}"><span class="fl">←</span> ${esc(pa.nombre)}</a>`;
   const ids = lineas.map(l => l.id), T = tot(ids), vv = vivoDe(ids), ab = vAbiertos(vv);
+  const visN = lineas.reduce((a, l) => a + l.equipos.length, 0);
   const hero = heroHTML({ icoHTML:`<svg viewBox="0 0 80 70" class="dib" aria-hidden="true">${ICONOS[pl.icono]}</svg>`, tit:esc(pl.nombre), marca:pl.nombre,
-    chips:[esc(pl.nombre), vPl(lineas.length, "línea", "líneas"), vPl(ordsDe(ids).length, "orden con costo", "órdenes con costo")] });
+    chips:[esc(pl.nombre), vPl(lineas.length, "línea", "líneas"), vPl(visN, "equipo", "equipos"), vPl(ordsDe(ids).length, "orden con costo", "órdenes con costo")] });
   if(!lineas.length){
     app.innerHTML = `${back}${hero}<div class="empty"><div class="t">Sin datos cargados</div>
       <p class="d">Todavía no se ha cargado información de ${esc(pl.nombre)}. Pásame el archivo de SAP y la conecto igual que las demás.</p></div>`;
@@ -4096,18 +4104,18 @@ function vistaInicio(pid){
   const prin = visibles.filter(x => !x.esLinea), otras = visibles.filter(x => x.esLinea), G = mesesDe(ids);
   app.innerHTML = `${hero}
     <div class="mcifras">
-      ${cifraHTML({ cls:"prim", ico:"caja", r:"Costo de mantenimiento", n:usd0(realDe(ids)), pct:null, pie:PIE_REAL })}
+      ${cifraHTML({ cls:"prim", ico:"caja", r:"Costo total", n:usd0(realDe(ids)), pct:null, pie:PIE_REAL })}
       ${cifraHTML({ ico:"caja", r:"Costo de materiales", n:usd0(matOrd(ids)), pct:null, pie:PIE_MAT })}
+      ${cifServ(servDe(ids))}
       ${cifraHTML({ cls:"rojo", ico:"alerta", r:"Pendientes abiertos", n:fNum(ab), pct: vv.length ? ab / vv.length * 100 : 0, pie:`de ${vPl(vv.length, "registro en vivo", "registros en vivo")}` })}
-      ${cifraHTML({ cls:"tinta", ico:"planta", r:"Líneas", n:fNum(visibles.length), pct:null, pie:`${fNum(visibles.reduce((a, x) => a + x.l.equipos.length, 0))} equipos` })}
     </div>
     <div class="dos-c">${panelCurvas("grPl", G, "Gasto por mes")}${tablaDesglose(ids, "Costo por tipo", true)}</div>
     ${prin.length ? `<h3 class="bl-h">Líneas</h3><div class="lp">${prin.map(({ l, T, R }) => { const a = vAbiertos(VIVO.porLinea[l.id] || []);
       return `<button class="line-card" data-id="${esc(l.id)}"><div class="mini-wrap">${miniatura(l)}</div>
         <div class="cuerpo"><div class="id">${esc(tituloL(l))}</div><div class="tipo">${esc([idCorto(l) && l.nombre.replace(/\s/g, "") !== l.id ? l.nombre + "," : "", idCorto(l) && l.nombre.replace(/\s/g, "") !== l.id ? minus(l.tipo) : l.tipo].filter(Boolean).join(" "))}</div>
-          <dl class="tres"><div><dt>Mantenimiento</dt><dd>${usd0(R)}</dd></div><div><dt>Materiales</dt><dd>${usd0(matOrd(l.id))}</dd></div><div><dt>Pendientes</dt><dd${a ? ' class="ab"' : ""}>${fNum(a)}</dd></div></dl></div></button>`; }).join("")}</div>` : ""}
-    ${otras.length ? `<section class="an-p" style="margin-top:${prin.length ? 0 : 20}px"><h3>${prin.length ? "Otras máquinas y áreas" : "Líneas y áreas"}</h3><p class="an-s">De mayor a menor costo</p><div class="an-tw"><table class="an-t" style="min-width:640px"><thead><tr><th style="width:36%">Nombre</th><th class="der">Mantenimiento</th><th class="der">Materiales</th><th class="der">Órdenes</th><th class="der">Equipos</th><th class="der">Pendientes</th></tr></thead><tbody>${
-      otras.map(({ l, T, R }) => { const a = vAbiertos(VIVO.porLinea[l.id] || []), h = `#/linea/${encodeURIComponent(l.id)}`; return `<tr data-ir="${h}"><td><a href="${h}">${esc(tituloL(l))}</a><small>${esc(l.tipo)}</small></td><td class="der"><b>${usd0(R)}</b></td><td class="der">${usd0(matOrd(l.id))}</td><td class="der">${fNum(ordsDe(l.id).length)}</td><td class="der">${fNum(l.equipos.length)}</td><td class="der">${a ? `<span class="ab">${fNum(a)}</span>` : "0"}</td></tr>`; }).join("")}</tbody></table></div></section>` : ""}
+          <dl class="tres"><div><dt>Costo total</dt><dd>${usd0(R)}</dd></div><div><dt>Materiales</dt><dd>${usd0(matOrd(l.id))}</dd></div><div><dt>Servicios y otros</dt><dd>${usd0(R - matOrd(l.id))}</dd></div><div><dt>Pendientes</dt><dd${a ? ' class="ab"' : ""}>${fNum(a)}</dd></div></dl></div></button>`; }).join("")}</div>` : ""}
+    ${otras.length ? `<section class="an-p" style="margin-top:${prin.length ? 0 : 20}px"><h3>${prin.length ? "Otras máquinas y áreas" : "Líneas y áreas"}</h3><p class="an-s">De mayor a menor costo</p><div class="an-tw"><table class="an-t" style="min-width:760px"><thead><tr><th style="width:30%">Nombre</th><th class="der">Materiales</th><th class="der">Servicios y otros</th><th class="der">Costo total</th><th class="der">Órdenes</th><th class="der">Equipos</th><th class="der">Pendientes</th></tr></thead><tbody>${
+      otras.map(({ l, T, R }) => { const a = vAbiertos(VIVO.porLinea[l.id] || []), h = `#/linea/${encodeURIComponent(l.id)}`; return `<tr data-ir="${h}"><td><a href="${h}">${esc(tituloL(l))}</a><small>${esc(l.tipo)}</small></td><td class="der">${usd0(matOrd(l.id))}</td><td class="der">${usd0(R - matOrd(l.id))}</td><td class="der"><b>${usd0(R)}</b></td><td class="der">${fNum(ordsDe(l.id).length)}</td><td class="der">${fNum(l.equipos.length)}</td><td class="der">${a ? `<span class="ab">${fNum(a)}</span>` : "0"}</td></tr>`; }).join("")}</tbody></table></div></section>` : ""}
     ${acrHTML(ids, null, pl.id)}`;
   if(G.ms.length) curvas(document.getElementById("grPl"), G.ms, k => G.m[k] || { cor:0, pre:0 }, "grPl", k => irMes("todo", "planta", pl.id, k));
   app.querySelectorAll(".line-card").forEach(b => b.addEventListener("click", () => location.hash = `#/linea/${encodeURIComponent(b.dataset.id)}`));
@@ -4233,7 +4241,7 @@ function ventanitaHTML(o){
       <button class="vt-x" type="button" aria-label="Cerrar">×</button></div>
     <div class="vt-cuerpo">
       <div class="vt-costo"><span>Costo asociado</span><b>${fPeso(realDe(o.l.id, "", o.e.cod))}</b><em>${ordsDe(o.l.id, "", o.e.cod).length ? "Real de SAP, " + vPl(ordsDe(o.l.id, "", o.e.cod).length, "orden", "órdenes") : "Sin órdenes con costo"}${hayFiltro() ? " en el periodo" : ""}</em></div>
-      <a class="vt-real" href="#/ordenes/todo/linea/${encodeURIComponent(o.l.id)}/${encodeURIComponent(o.e.cod)}"><span>Materiales de esas órdenes</span><b>${fPeso(matOrd(o.l.id, "", o.e.cod))}</b></a>
+      <a class="vt-real" href="#/ordenes/todo/linea/${encodeURIComponent(o.l.id)}/${encodeURIComponent(o.e.cod)}"><span>Materiales<small>Servicios y otros</small></span><b>${fPeso(matOrd(o.l.id, "", o.e.cod))}<small>${fPeso(servDe(o.l.id, "", o.e.cod))}</small></b></a>
       <p class="vt-preg">¿Qué quieres ver?</p>
       <p class="vt-gr">Información conectada</p>
       <div class="vt-grid" role="menu">${con}${repu}</div>
